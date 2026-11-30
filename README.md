@@ -69,3 +69,38 @@ Páginas: `/crm` (funil Kanban), `/crm/<id>` (ficha), `/privacidade` (aviso de p
 1. SQL Editor: rode `fase11-markup.sql` (depois do `fase10-contratos.sql`).
 2. Envie os arquivos novos ao GitHub (conteúdo inteiro do zip).
 3. Na proposta: informe o custo interno de cada item. O painel mostra custo, venda, lucro, margem, markup, simulador e desconto limite seguro. A meta de margem (padrão 35%) fica em Propostas > Dados da empresa. Custos e margem nunca aparecem no PDF do cliente.
+
+## Engenharia e orçamentos: etapas 2 e 3
+- Etapa 2 (banco): `eng-etapa2-estrutura.sql`, teste `eng-etapa2-teste.sql`, reversão `eng-etapa2-reversao.sql`.
+- Etapa 3 (cadastro): `/crm/engenharia`, `/crm/engenharia/materiais`, `/crm/engenharia/fornecedores`. Importação por CSV.
+- Testes automáticos das regras puras: `npm test` (Node 22 ou superior).
+
+## Engenharia e orçamentos, etapa 2 e 3
+1. SQL Editor: `eng-etapa2-estrutura.sql` e depois `eng-etapa2-teste.sql` (deve terminar em "TESTE OK"). Reversão: `eng-etapa2-reversao.sql`.
+2. Envie os arquivos do zip ao GitHub (atenção às pastas `app/crm/engenharia`, `components/engenharia`, `lib/engenharia` e `tests`).
+3. `/crm/engenharia`: fornecedores, chapas e fitas, ferragens, insumos e embalagens, com histórico de preços e importação por planilha CSV. Somente o administrador altera preços.
+4. Testes automáticos do cálculo e da leitura de planilhas: `npm test`.
+
+## Engenharia, Etapa 3: materiais e fornecedores
+1. Rode antes o `eng-etapa2-estrutura.sql` (e o teste, se ainda não rodou).
+2. SQL Editor: rode `eng-etapa3-materiais.sql`. No final deve aparecer `categorias_ok` com 1.
+3. Envie os arquivos novos ao GitHub (conteúdo inteiro do zip).
+4. No menu superior, "Materiais". Abas: MDF e chapas, Fitas de borda, Dobradiças, Corrediças, Calços e suportes, Outras ferragens, Insumos, Embalagens e Ferramentas.
+5. Só o administrador cadastra, altera e remove. "Remover" apaga o item; se ele já foi usado em estoque ou cálculo, o sistema pede para "Desativar", que o esconde sem apagar o histórico.
+
+## Engenharia, Etapa 4: motor de cálculo (funções puras, sem tela)
+- Arquivo: `lib/engenharia/calculo.ts` (função `calcularOrcamento`).
+- Testes: `node --experimental-strip-types --test tests/calculo.test.mjs` (10 testes, todos passam).
+- Calcula: fita de borda em rolos, chapas por área com perda, ferragens e insumos por regra, mão de obra, custos fixos por hora, indiretos, e dois custos (reposição e estoque).
+- Bloqueia o orçamento se houver peça de leitura incerta não conferida, ou projeto sem peças.
+- Ainda não calcula: plano de corte real (etapa 6) e formação do preço com impostos e margem (etapa 7).
+
+## Engenharia, Etapa 6 (versão 1): plano de corte no motor
+- Função `planoDeCorte` em `lib/engenharia/calculo.ts`: organiza as peças em faixas dentro da chapa, com a serra (4 mm) e o veio. Calcula o número de chapas e o aproveitamento.
+- Testes: `node --experimental-strip-types --test tests/corte.test.mjs` (6 testes) e `tests/calculo.test.mjs` (10 testes).
+- Ainda não há tela de plano de corte nem etiquetas; isso vem na interface da etapa 6.
+
+## Parâmetros de fabricação e preço (tela)
+- Tela: `/crm/parametros` (menu "Parâmetros"). Salva em `system_settings`, chave `eng_fabricacao`. Só o administrador altera.
+- Converte os valores para o motor de cálculo (`lib/engenharia/parametros.ts`, função `paraCalculo`).
+- Não precisa de SQL novo.

@@ -1,30 +1,34 @@
 "use client";
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { sb } from "@/lib/supabase";
 
-export default function Login() {
-  const r = useRouter();
+const ROT: Record<string, string> = { chapa: "Chapas", fita: "Fitas de borda", ferragem: "Ferragens", insumo: "Insumos", embalagem: "Embalagens" };
+
+export default function PainelEngenharia() {
+  const [mats, setMats] = useState<any[] | null>(null);
+  const [forn, setForn] = useState<number | null>(null);
   const [erro, setErro] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function entrar(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    setBusy(true); setErro("");
-    const { error } = await sb.auth.signInWithPassword({ email: String(f.get("email")).trim(), password: String(f.get("senha")) });
-    setBusy(false);
-    if (error) setErro("E-mail ou senha incorretos.");
-    else r.push("/crm");
-  }
+  useEffect(() => {
+    sb.from("eng_materiais").select("categoria,ativo").limit(5000).then(({ data, error }) => { if (error) setErro(error.message); else setMats(data ?? []); });
+    sb.from("eng_fornecedores").select("id", { count: "exact", head: true }).then(({ count }) => setForn(count ?? 0));
+  }, []);
+  const conta = (c: string) => (mats ?? []).filter((m) => m.categoria === c && m.ativo).length;
   return (
-    <div className="wrap" style={{ maxWidth: 420, paddingTop: 80 }}>
-      <h2>Acesso da equipe</h2>
-      <form className="lg" onSubmit={entrar}>
-        <div className="f"><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" autoComplete="username" required /></div>
-        <div className="f"><label htmlFor="senha">Senha</label><input id="senha" name="senha" type="password" autoComplete="current-password" required /></div>
-        {erro && <span className="err">{erro}</span>}
-        <div><button className="btn" type="submit" disabled={busy}>{busy ? "Entrando..." : "Entrar"}</button></div>
-      </form>
-    </div>
+    <>
+      <h2>Engenharia e orçamentos</h2>
+      {erro && <p className="err">{erro}</p>}
+      <div className="kpis">
+        <div className="kpi"><span className="note">Fornecedores</span><b>{forn ?? "…"}</b></div>
+        {Object.keys(ROT).map((c) => <div key={c} className="kpi"><span className="note">{ROT[c]} ativas</span><b>{mats ? conta(c) : "…"}</b></div>)}
+      </div>
+      <p className="note">Estes números vêm do cadastro real. Nada aqui é de exemplo.</p>
+      <h3>Por onde começar</h3>
+      <ol className="note" style={{ lineHeight: 1.9 }}>
+        <li><Link href="/crm/engenharia/fornecedores">Cadastre os fornecedores</Link>.</li>
+        <li>Cadastre as <Link href="/crm/engenharia/materiais">chapas e fitas</Link>, as <Link href="/crm/engenharia/ferragens">ferragens</Link> e os <Link href="/crm/engenharia/insumos">insumos e embalagens</Link>, ou importe uma planilha CSV.</li>
+        <li>As próximas etapas (peças, cálculo, plano de corte e preço) aparecem no menu quando ficarem prontas.</li>
+      </ol>
+    </>
   );
 }

@@ -1,52 +1,41 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
 import AuthGate from "@/components/AuthGate";
 import { sb } from "@/lib/supabase";
+import { carregarEmpresa } from "@/lib/empresa";
 
-const PROD = ["a_produzir", "em_producao", "pronto", "instalacao", "entregue"];
-const ROT: Record<string, string> = { a_produzir: "A produzir", em_producao: "Em produção", pronto: "Pronto", instalacao: "Instalação", entregue: "Entregue" };
-const brl = (v: number) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-
-export default function Producao() {
-  return <AuthGate><Quadro /></AuthGate>;
+export default function Nova() {
+  return <AuthGate><Criar /></AuthGate>;
 }
 
-function Quadro() {
-  const [ords, setOrds] = useState<any[]>([]);
+function Criar() {
+  const { lead } = useParams<{ lead: string }>();
+  const r = useRouter();
+  const feito = useRef(false);
   const [erro, setErro] = useState("");
-  const load = useCallback(async () => {
-    const { data, error } = await sb.from("production_orders")
-      .select("*,sales(valor),leads(id,customers(nome),services(nome))").order("created_at", { ascending: false });
-    if (error) setErro(error.message); else setOrds(data ?? []);
-  }, []);
-  useEffect(() => { load(); }, [load]);
-  async function mover(id: string, status: string) {
-    const r = await sb.rpc("avancar_producao", { p_order: id, p_status: status });
-    if (r.error) setErro(r.error.message); else load();
-  }
-  return (
-    <>
-      <h2>Produção</h2>
-      {erro && <p className="err">{erro}</p>}
-      {ords.length === 0 && <p className="note">Nenhuma ordem de produção ainda. Elas nascem quando você fecha uma venda na ficha do cliente.</p>}
-      <div className="board">
-        {PROD.map((s) => (
-          <div key={s} className="col">
-            <h4>{ROT[s]} <span>{ords.filter((o) => o.status === s).length}</span></h4>
-            {ords.filter((o) => o.status === s).map((o) => (
-              <div key={o.id} className="card" style={{ cursor: "default" }}>
-                <Link href={`/crm/${o.lead_id}`}><b>{o.leads?.customers?.nome}</b></Link>
-                <div className="note">{o.leads?.services?.nome}{o.sales?.valor ? ` · ${brl(o.sales.valor)}` : ""}</div>
-                {o.prazo_entrega && <div className="note">Entrega: {new Date(o.prazo_entrega + "T00:00").toLocaleDateString("pt-BR")}</div>}
-                <select value={o.status} onChange={(e) => mover(o.id, e.target.value)} aria-label="Mover para">
-                  {PROD.map((x) => <option key={x} value={x}>{ROT[x]}</option>)}
-                </select>
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
-    </>
-  );
+
+  useEffect(() => {
+    if (feito.current) return;
+    feito.current = true;
+    (async () => {
+      const [l, emp, num, u] = await Promise.all([
+        sb.from("leads").select("id,customers(nome,telefone,cidade,bairro)").eq("id", lead).single(),
+        carregarEmpresa(),
+        sb.rpc("proximo_numero_proposta"),
+        sb.auth.getUser(),
+      ]);
+      if (l.error) { setErro(l.error.message); return; }
+      const c: any = l.data.customers ?? {};
+      const ins = await sb.from("proposals").insert({
+        lead_id: lead, numero: num.data ?? "1", cliente_nome: c.nome, cliente_tel: c.telefone,
+        cliente_endereco: [c.bairro, c.cidade].filter(Boolean).join(", "),
+        validade_dias: Number(emp.validade_dias) || 15, prazo_entrega: emp.prazo_entrega ?? "",
+        observacoes: emp.observacoes_padrao ?? "", created_by: u.data.user?.id ?? null,
+      }).select("id").single();
+      if (ins.error) setErro(ins.error.message); else r.replace(`/crm/propostas/${ins.data.id}`);
+    })();
+  }, [lead, r]);
+
+  return erro ? <p className="err">{erro}</p> : <p className="note">Criando a proposta...</p>;
 }
