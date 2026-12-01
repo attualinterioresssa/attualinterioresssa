@@ -169,7 +169,7 @@ export default function Catalogo({ categorias }: { categorias: string[] }) {
                 {hist?.id === m.id && (
                   <tr key={m.id + "h"}><td colSpan={8}>
                     <b>Histórico de preços</b>
-                    {hist.itens.length === 0 && <p className="note">Sem registros.</p>}
+                   {(hist?.itens ?? []).length === 0 && <p className="note">Sem registros.</p>}
                     {hist.itens.map((h, i) => {
                       const ant = hist.itens[i + 1]; const v = ant ? variacaoPercentual(Number(h.preco), Number(ant.preco)) : null;
                       return <p key={h.id} className="note">{new Date(h.data_preco + "T00:00").toLocaleDateString("pt-BR")} · {brl(Number(h.preco))}{v != null ? ` (${v > 0 ? "+" : ""}${String(arredonda(v, 1)).replace(".", ",")}%)` : ""}</p>;
