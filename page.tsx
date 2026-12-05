@@ -12,6 +12,22 @@ const GALERIA: [string, string, string][] = [
   ["g7", "Escritórios", "Bancada de trabalho em madeira com nicho suspenso"],
   ["g8", "Móveis personalizados", "Bancada com armários em madeira e vidro na varanda"],
   ["g9", "Painéis", "Painel de TV em pedra com bancada e armário"],
+  ["g10", "Banheiros", "Gabinete de banheiro claro com nicho e box de vidro"],
+  ["g11", "Quartos", "Quarto com cabeceira em madeira iluminada e guarda-roupa de correr"],
+  ["g12", "Painéis", "Painel de TV em madeira com nichos iluminados"],
+  ["g13", "Banheiros", "Gabinete de banheiro com frentes ranhuradas"],
+  ["g14", "Painéis", "Parede em madeira com porta embutida e criados-mudos"],
+  ["g15", "Quartos", "Quarto com painel ripado e criados-mudos suspensos"],
+  ["g16", "Quartos", "Quarto com guarda-roupa de correr e cabeceira ripada"],
+  ["g17", "Escritórios", "Escritório com bancada, armários superiores e prateleira iluminada"],
+  ["g18", "Cozinhas", "Cozinha com geladeira, fornos embutidos e mesa redonda"],
+  ["g19", "Móveis personalizados", "Área de serviço com armários superiores e bancada em granito"],
+  ["g20", "Quartos", "Quarto com criado-mudo suspenso e guarda-roupa em madeira"],
+  ["g21", "Painéis", "Painel de TV em madeira com prateleira superior"],
+  ["g22", "Móveis personalizados", "Aparador suspenso e prateleiras em madeira"],
+  ["g24", "Painéis", "Painel ripado com TV e rack suspenso"],
+  ["g25", "Cozinhas", "Cozinha externa com churrasqueira e bancada em madeira"],
+  ["g26", "Cozinhas", "Cozinha em L com armários claros e forno embutido"],
 ];
 
 export default function Home() {
@@ -39,7 +55,7 @@ export default function Home() {
               <a className="btn ghost" href="#projetos">Ver projetos</a>
             </div>
           </div>
-          <img className="ph heroimg" src="/fotos/hero.jpg" alt="Cozinha gourmet com bancada em pedra e painéis de madeira, projeto da Attual" />
+          <img className="ph heroimg" src="/fotos/hero.jpg" alt="Sala com divisória de ripas de madeira e sofá claro, projeto da Attual" />
         </div>
 
         <section>

@@ -4,168 +4,166 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import AuthGate from "@/components/AuthGate";
 import { sb } from "@/lib/supabase";
-import { ETAPAS } from "@/lib/etapas";
-import { MOMENTO, PRAZO, INVEST, PROJETO, rotulo, zap } from "@/lib/opcoes";
-import { preencher } from "@/lib/mensagens";
-import Orcamentos from "@/components/Orcamentos";
-import DadosCliente from "@/components/DadosCliente";
+import { brl } from "@/lib/empresa";
+import { clausulasPadrao, ordinal, type Clausula } from "@/lib/contrato";
+import { zap } from "@/lib/opcoes";
 
-export default function Ficha() {
-  return <AuthGate><Detalhe /></AuthGate>;
+export default function EditorContrato() {
+  return <AuthGate><Contrato /></AuthGate>;
 }
 
-function Detalhe() {
+const PARTE: [string, string][] = [["nome", "Nome completo"], ["doc", "CPF/CNPJ"], ["endereco", "Endereço (residência)"], ["tel", "Telefone/WhatsApp"], ["email", "E-mail"]];
+const EMP: [string, string][] = [["razao_social", "Razão social"], ["cnpj", "CNPJ"], ["endereco", "Endereço da sede"], ["telefone", "Telefone"], ["rep_nome", "Representante legal"], ["rep_cargo", "Cargo do representante"], ["rep_qualificacao", "Qualificação (nacionalidade, estado civil, profissão)"], ["rep_cpf", "CPF do representante"], ["banco", "Banco"], ["agencia_conta", "Agência e conta"], ["titular", "Titular da conta"], ["pix", "Chave PIX"]];
+
+function Contrato() {
   const { id } = useParams<{ id: string }>();
-  const [lead, setLead] = useState<any>(null);
-  const [acts, setActs] = useState<any[]>([]);
-  const [tasks, setTasks] = useState<any[]>([]);
-  const [users, setUsers] = useState<any[]>([]);
-  const [nota, setNota] = useState("");
-  const [tt, setTt] = useState("");
-  const [td, setTd] = useState("");
-  const [erro, setErro] = useState("");
+  const [c, setC] = useState<any>(null);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const [a, b, c, d] = await Promise.all([
-      sb.from("leads").select("*,customers(*),services(nome),lead_answers(*)").eq("id", id).single(),
-      sb.from("activities").select("*").eq("lead_id", id).order("created_at", { ascending: false }),
-      sb.from("tasks").select("*").eq("lead_id", id).order("vencimento", { ascending: true, nullsFirst: false }),
-      sb.from("profiles").select("id,nome"),
-    ]);
-    if (a.error) setErro(a.error.message);
-    setLead(a.data); setActs(b.data ?? []); setTasks(c.data ?? []); setUsers(d.data ?? []);
+    const { data, error } = await sb.from("contracts").select("*").eq("id", id).single();
+    if (error) setMsg(error.message); else setC(data);
   }, [id]);
   useEffect(() => { load(); }, [load]);
 
-  const [tpls, setTpls] = useState<any[]>([]);
-  const [sel, setSel] = useState("");
-  const [texto, setTexto] = useState("");
-  const [meId, setMeId] = useState("");
-  useEffect(() => {
-    sb.from("message_templates").select("*").eq("ativo", true).order("ordem").then(({ data }) => setTpls(data ?? []));
-    sb.auth.getUser().then(({ data }) => setMeId(data.user?.id ?? ""));
-  }, []);
-  useEffect(() => {
-    const t = tpls.find((x) => x.slug === sel);
-    if (!t || !lead) return;
-    const resp = users.find((u) => u.id === (lead.responsavel_id ?? meId))?.nome?.split(" ")[0];
-    setTexto(preencher(t.corpo, { nome: (lead.customers?.nome ?? "").split(" ")[0], servico: lead.services?.nome, responsavel: resp }));
-  }, [sel, tpls, lead, users, meId]);
-  async function abrirZap() {
-    if (!texto.trim()) return;
-    const t = tpls.find((x) => x.slug === sel);
-    const tel = zap(lead.customers?.telefone ?? "");
-    const log = Promise.all([
-      sb.from("conversations").insert({ lead_id: id, user_id: meId || null, template_slug: sel || null, mensagem: texto }),
-      sb.from("activities").insert({ lead_id: id, user_id: meId || null, tipo: "whatsapp", descricao: `WhatsApp aberto (${t?.titulo ?? "mensagem livre"}): ${texto}` }),
-    ]);
-    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`, "_blank", "noopener,noreferrer");
-    await log; load();
-  }
+  if (!c) return <p className="note">{msg || "Carregando..."}</p>;
+  const trav = c.status === "assinado";
+  const set = (k: string) => (e: any) => setC({ ...c, [k]: e.target.value });
+  const obj = (o: string, k: string, t: string) => (
+    <div className="f" key={o + k}><label>{t}</label><input disabled={trav} value={c[o]?.[k] ?? ""} onChange={(e) => setC({ ...c, [o]: { ...c[o], [k]: e.target.value } })} /></div>
+  );
+  const txt = (k: string, t: string) => (
+    <div className="f" key={k}><label>{t}</label><input disabled={trav} value={c[k] ?? ""} onChange={set(k)} /></div>
+  );
+  const setParc = (i: number, k: string, v: string) => setC({ ...c, cronograma: c.cronograma.map((p: any, j: number) => (j === i ? { ...p, [k]: v } : p)) });
+  const setCl = (i: number, k: keyof Clausula, v: string) => setC({ ...c, clausulas: c.clausulas.map((x: Clausula, j: number) => (j === i ? { ...x, [k]: v } : x)) });
+  const setTest = (i: number, k: string, v: string) => setC({ ...c, testemunhas: c.testemunhas.map((t: any, j: number) => (j === i ? { ...t, [k]: v } : t)) });
 
-  const uid = async () => (await sb.auth.getUser()).data.user?.id;
-  async function upd(patch: any) {
-    const { error } = await sb.from("leads").update(patch).eq("id", id);
-    if (error) setErro(error.message); else load();
+  async function salvar() {
+    setBusy(true); setMsg("");
+    const { error } = await sb.from("contracts").update({
+      numero: c.numero, data: c.data, status: c.status, contratante: c.contratante, contratada: c.contratada, itens: c.itens, total: c.total, desconto: c.desconto,
+      forma_pagamento: c.forma_pagamento, cronograma: c.cronograma, prazo_entrega: c.prazo_entrega, vigencia: c.vigencia, foro: c.foro,
+      garantia_mdf: c.garantia_mdf, garantia_ferragens: c.garantia_ferragens, clausulas: c.clausulas, testemunhas: c.testemunhas,
+    }).eq("id", id);
+    setBusy(false);
+    setMsg(error ? (error.message.includes("contrato_assinado") ? "Contrato assinado não pode ser alterado." : error.message) : "Contrato salvo.");
   }
-  async function addNota() {
-    if (!nota.trim()) return;
-    await sb.from("activities").insert({ lead_id: id, user_id: await uid(), tipo: "nota", descricao: nota.trim() });
-    setNota(""); load();
+  function regenerar() {
+    if (!window.confirm("Regerar o texto de todas as cláusulas a partir dos campos? As edições manuais nas cláusulas serão perdidas.")) return;
+    setC({ ...c, clausulas: clausulasPadrao({ total: Number(c.total), forma: c.forma_pagamento ?? "", cronograma: c.cronograma, contratada: c.contratada, prazo: c.prazo_entrega ?? "", vigencia: c.vigencia ?? "", foro: c.foro ?? "", garantiaMdf: c.garantia_mdf ?? "", garantiaFerragens: c.garantia_ferragens ?? "" }) });
   }
-  async function addTask() {
-    if (!tt.trim()) return;
-    await sb.from("tasks").insert({ lead_id: id, titulo: tt.trim(), vencimento: td || null, responsavel_id: await uid() });
-    setTt(""); setTd(""); load();
+  async function atualizarItens() {
+    if (!c.proposal_id) { setMsg("Este contrato não está ligado a uma proposta."); return; }
+    if (!window.confirm("Copiar de novo os itens e o valor da proposta para este contrato?")) return;
+    const { data } = await sb.from("proposal_items").select("*").eq("proposal_id", c.proposal_id).order("ordem");
+    const itens = (data ?? []).map((i: any) => ({ ambiente: i.ambiente, descricao: i.descricao, qtd: i.qtd, valor: Number(i.valor) }));
+    const pd = await sb.from("proposals").select("desconto").eq("id", c.proposal_id).maybeSingle();
+    const desconto = Number(pd.data?.desconto) || 0;
+    setC({ ...c, itens, desconto, total: itens.reduce((s: number, i: any) => s + i.qtd * i.valor, 0) - desconto });
+    setMsg("Itens atualizados. Use “Regerar cláusulas” para refletir o novo valor no texto, e salve.");
   }
-  async function toggle(t: any) {
-    await sb.from("tasks").update({ concluida: !t.concluida }).eq("id", t.id); load();
+  async function enviarZap() {
+    const nome = (c.contratante?.nome ?? "").split(" ")[0];
+    const texto = `Olá, ${nome}! Segue o contrato nº ${c.numero} da Attual Interiores para sua análise e assinatura. Qualquer dúvida, estou à disposição.`;
+    window.open(`https://wa.me/${zap(c.contratante?.tel ?? "")}?text=${encodeURIComponent(texto)}`, "_blank", "noopener,noreferrer");
+    const u = (await sb.auth.getUser()).data.user?.id ?? null;
+    await sb.from("activities").insert({ lead_id: c.lead_id, user_id: u, tipo: "contrato", descricao: `Contrato nº ${c.numero} enviado pelo WhatsApp` });
+    if (c.status === "rascunho") { await sb.from("contracts").update({ status: "enviado" }).eq("id", id); load(); }
   }
-
-  const [visitas, setVisitas] = useState<any[]>([]);
-  const [vd, setVd] = useState("");
-  const [ve, setVe] = useState("");
-  const [vo, setVo] = useState("");
-  const loadVisitas = useCallback(async () => {
-    const { data } = await sb.from("appointments").select("*").eq("lead_id", id).order("data_hora");
-    setVisitas(data ?? []);
-  }, [id]);
-  useEffect(() => { loadVisitas(); }, [loadVisitas]);
-  async function agendar() {
-    if (!vd) return;
-    const dt = new Date(vd);
-    await sb.from("appointments").insert({
-      lead_id: id, data_hora: dt.toISOString(), endereco: ve || null, observacoes: vo || null,
-      responsavel_id: lead?.responsavel_id ?? (meId || null), servico: lead?.services?.nome ?? null,
-    });
-    await sb.from("activities").insert({ lead_id: id, user_id: meId || null, tipo: "visita", descricao: `Visita agendada para ${dt.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` });
-    if (["novo_lead", "qualificado", "contato_realizado"].includes(lead?.etapa)) await sb.from("leads").update({ etapa: "visita_agendada" }).eq("id", id);
-    setVd(""); setVe(""); setVo(""); loadVisitas(); load();
+  async function subirAssinado(f: File | null) {
+    if (!f) return;
+    const caminho = `${c.lead_id}/${id}-assinado.pdf`;
+    const up = await sb.storage.from("contratos").upload(caminho, f, { contentType: "application/pdf", upsert: true });
+    if (up.error) { setMsg(up.error.message); return; }
+    await sb.from("contracts").update({ pdf_path: caminho }).eq("id", id);
+    setMsg("PDF assinado guardado."); load();
   }
-  async function statusVisita(v: any, status: string) {
-    await sb.from("appointments").update({ status }).eq("id", v.id);
-    if (status === "realizada" && lead?.etapa === "visita_agendada") await sb.from("leads").update({ etapa: "visita_realizada" }).eq("id", id);
-    loadVisitas(); load();
+  async function abrirAssinado() {
+    const r = await sb.storage.from("contratos").createSignedUrl(c.pdf_path, 120);
+    if (r.data?.signedUrl) window.open(r.data.signedUrl, "_blank", "noopener,noreferrer"); else setMsg(r.error?.message ?? "Não foi possível abrir o PDF.");
   }
-
-  if (erro && !lead) return <p className="err">{erro}</p>;
-  if (!lead) return <p className="note">Carregando...</p>;
-  const c = lead.customers ?? {};
-  const r = Array.isArray(lead.lead_answers) ? lead.lead_answers[0] : lead.lead_answers;
-  const fmt = (s: string) => new Date(s).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  async function marcarAssinado() {
+    if (!window.confirm("Marcar como assinado? Depois disso o texto, as partes e os valores ficam bloqueados.")) return;
+    if (!(await salvarSilencioso())) return;
+    const a = await sb.from("contracts").update({ status: "assinado", assinado_em: new Date().toISOString() }).eq("id", id);
+    if (a.error) { setMsg(a.error.message); return; }
+    const u = (await sb.auth.getUser()).data.user?.id ?? null;
+    await sb.from("activities").insert({ lead_id: c.lead_id, user_id: u, tipo: "contrato", descricao: `Contrato nº ${c.numero} assinado` });
+    let extra = "";
+    const pr = c.proposal_id ? await sb.from("proposals").select("quotation_id").eq("id", c.proposal_id).maybeSingle() : null;
+    if (pr?.data?.quotation_id) {
+      const r = await sb.rpc("fechar_venda", { p_quotation: pr.data.quotation_id });
+      extra = r.error && !String(r.error.message).includes("venda_ja_fechada") ? ` Não foi possível fechar a venda: ${r.error.message}` : " Venda fechada no funil e ordem de produção criada.";
+    } else extra = " Para fechar a venda no funil, registre a proposta como orçamento e use “Fechar venda” na ficha.";
+    setMsg("Contrato assinado." + extra); load();
+  }
+  async function salvarSilencioso() {
+    const { error } = await sb.from("contracts").update({ clausulas: c.clausulas, contratante: c.contratante, contratada: c.contratada, cronograma: c.cronograma, testemunhas: c.testemunhas }).eq("id", id);
+    if (error) { setMsg(error.message); return false; } return true;
+  }
 
   return (
     <>
-      <p><Link href="/crm">← Voltar ao funil</Link></p>
-      <h2>{c.nome} <span className={`badge ${lead.classificacao}`}>{lead.classificacao}</span></h2>
-      {erro && <p className="err">{erro}</p>}
+      <p><Link href="/crm/contratos">← Contratos</Link> · <Link href={`/crm/${c.lead_id}`}>Ficha do cliente</Link></p>
+      <h2>Contrato nº {c.numero} <span className="badge">{c.status}</span></h2>
+      {trav && <p className="note">Contrato assinado: texto, partes e valores estão bloqueados.</p>}
+      {msg && <p className="note">{msg}</p>}
+      <div className="linha" style={{ flexWrap: "wrap" }}>
+        <button className="btn small" onClick={salvar} disabled={busy || trav}>{busy ? "Salvando..." : "Salvar"}</button>
+        <Link className="btn ghost small" href={`/crm/contratos/${id}/imprimir`} target="_blank">Ver / Imprimir PDF</Link>
+        <button className="btn ghost small" onClick={enviarZap}>Enviar pelo WhatsApp</button>
+        {!trav && <button className="btn ghost small" onClick={marcarAssinado}>Marcar como assinado</button>}
+      </div>
+      <p className="note">Salve antes de abrir o PDF. O WhatsApp abre a conversa com o texto pronto, mas o arquivo PDF precisa ser anexado por você (o WhatsApp comum não anexa sozinho).</p>
+
       <div className="two">
         <div>
-          <p className="note">Telefone: {c.telefone} · {c.bairro}, {c.cidade}<br />
-            Serviço: {lead.services?.nome} · Pontuação: {lead.pontuacao}<br />
-            Origem: {lead.origem ?? "direto"}{lead.campanha ? ` · Campanha: ${lead.campanha}` : ""}<br />
-            Entrou em {fmt(lead.created_at)}</p>
-          <p><a className="btn small" href={`https://wa.me/${zap(c.telefone)}`} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a></p>
-          <div className="f"><label>Etapa do funil</label>
-            <select value={lead.etapa} onChange={(e) => upd({ etapa: e.target.value })}>{ETAPAS.map(([s, n]) => <option key={s} value={s}>{n}</option>)}</select></div>
-          <div className="f"><label>Responsável</label>
-            <select value={lead.responsavel_id ?? ""} onChange={(e) => upd({ responsavel_id: e.target.value || null })}><option value="">Sem responsável</option>{users.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}</select></div>
-          <div className="f"><label>Valor estimado (R$)</label>
-            <input type="number" min="0" step="0.01" defaultValue={lead.valor ?? ""} onBlur={(e) => upd({ valor: e.target.value === "" ? null : Number(e.target.value) })} /></div>
-          <label className="chk"><input type="checkbox" checked={!!lead.nao_contatar} onChange={(e) => upd({ nao_contatar: e.target.checked })} /><span>Cliente pediu para não ser contatado (cancela os lembretes)</span></label>
-          <h3>Respostas do formulário</h3>
-          <p className="note">Momento: {rotulo(MOMENTO, r?.momento)}<br />Prazo: {rotulo(PRAZO, r?.prazo)}<br />Investimento: {rotulo(INVEST, r?.investimento)}<br />Projeto: {rotulo(PROJETO, r?.projeto)}</p>
-          <DadosCliente key={c.id + (c.nome ?? "") + (c.telefone ?? "")} c={c} onChange={load} />
+          <h3>Contrato</h3>
+          {txt("numero", "Número")}
+          <div className="f"><label>Data</label><input type="date" disabled={trav} value={c.data ?? ""} onChange={set("data")} /></div>
+          <div className="f"><label>Status</label><select value={c.status} onChange={set("status")} disabled={trav}>{["rascunho", "enviado", "assinado", "cancelado"].map((s) => <option key={s}>{s}</option>)}</select></div>
+          <h3>Contratante</h3>
+          {PARTE.map(([k, t]) => obj("contratante", k, t))}
+          <h3>Contratada e representante</h3>
+          {EMP.map(([k, t]) => obj("contratada", k, t))}
+          <h3>Testemunhas</h3>
+          {c.testemunhas.map((t: any, i: number) => (
+            <div key={i} className="linha"><input disabled={trav} placeholder={`Testemunha ${i + 1}: nome`} value={t.nome} onChange={(e) => setTest(i, "nome", e.target.value)} /><input disabled={trav} placeholder="CPF" value={t.cpf} onChange={(e) => setTest(i, "cpf", e.target.value)} /></div>
+          ))}
+          <h3>Contrato assinado (arquivo)</h3>
+          {c.pdf_path && <p><button className="btn ghost small" onClick={abrirAssinado}>Abrir PDF assinado</button></p>}
+          <label className="note">Anexar o PDF assinado <input type="file" accept="application/pdf" onChange={(e) => { subirAssinado(e.target.files?.[0] ?? null); e.target.value = ""; }} /></label>
         </div>
         <div>
-          <p><Link className="btn ghost small" href={`/crm/propostas/nova/${id}`}>Redigir proposta (PDF)</Link></p>
-          <Orcamentos leadId={id} onChange={load} />
-          <h3>Visitas</h3>
-          {visitas.map((v) => (
-            <div key={v.id} className="linha">
-              <span className="note" style={{ flex: 1 }}>{new Date(v.data_hora).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}{v.endereco ? ` · ${v.endereco}` : ""}</span>
-              <select value={v.status} onChange={(e) => statusVisita(v, e.target.value)} aria-label="Status da visita" style={{ width: "auto" }}>
-                {["agendada", "confirmada", "realizada", "remarcada", "cancelada"].map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
+          <h3>Itens e valor</h3>
+          {c.itens.map((i: any, k: number) => <p key={k} className="note">1.{k + 1} {i.ambiente} — ({i.qtd}x) {i.descricao} · {brl(i.valor)}</p>)}
+          {Number(c.desconto) > 0 && <p className="note">Desconto: − {brl(Number(c.desconto))}</p>}
+          <p><b>Valor total: {brl(Number(c.total))}</b></p>
+          {!trav && <button className="btn ghost small" onClick={atualizarItens}>Atualizar itens a partir da proposta</button>}
+          <h3>Pagamento e prazos</h3>
+          {txt("forma_pagamento", "Forma de pagamento")}
+          {c.cronograma.map((p: any, i: number) => (
+            <div key={i} className="linha"><input disabled={trav} placeholder="Parcela (ex.: Entrada)" value={p.descricao} onChange={(e) => setParc(i, "descricao", e.target.value)} />
+              <input disabled={trav} inputMode="decimal" placeholder="Valor" value={p.valor} onChange={(e) => setParc(i, "valor", e.target.value)} />
+              <input disabled={trav} type="date" value={p.vencimento} onChange={(e) => setParc(i, "vencimento", e.target.value)} />
+              {!trav && <button className="btn ghost small" onClick={() => setC({ ...c, cronograma: c.cronograma.filter((_: any, j: number) => j !== i) })}>×</button>}</div>
+          ))}
+          {!trav && <button className="btn ghost small" onClick={() => setC({ ...c, cronograma: [...c.cronograma, { descricao: "", valor: "", vencimento: "" }] })}>Adicionar parcela</button>}
+          {txt("prazo_entrega", "Prazo de entrega")}{txt("vigencia", "Vigência")}{txt("foro", "Foro (cidade - UF)")}
+          {txt("garantia_mdf", "Garantia do MDF")}{txt("garantia_ferragens", "Garantia das ferragens")}
+          <h3>Cláusulas (texto editável)</h3>
+          {!trav && <button className="btn ghost small" onClick={regenerar}>Regerar cláusulas a partir dos campos</button>}
+          {c.clausulas.map((cl: Clausula, i: number) => (
+            <div key={i} className="card" style={{ cursor: "default", marginTop: 8 }}>
+              <b>CLÁUSULA {ordinal(i)} –</b>
+              <input disabled={trav} value={cl.titulo} onChange={(e) => setCl(i, "titulo", e.target.value)} />
+              <textarea disabled={trav} rows={5} value={cl.corpo} onChange={(e) => setCl(i, "corpo", e.target.value)} />
+              {!trav && <button className="btn ghost small" onClick={() => setC({ ...c, clausulas: c.clausulas.filter((_: any, j: number) => j !== i) })}>Remover cláusula</button>}
             </div>
           ))}
-          <div className="linha"><input type="datetime-local" value={vd} onChange={(e) => setVd(e.target.value)} aria-label="Data e hora da visita" /></div>
-          <div className="linha"><input placeholder="Endereço da visita" value={ve} onChange={(e) => setVe(e.target.value)} /><input placeholder="Observações" value={vo} onChange={(e) => setVo(e.target.value)} /></div>
-          <button className="btn small" onClick={agendar}>Agendar visita</button>
-          <h3>Mensagens rápidas</h3>
-          <div className="f"><select value={sel} onChange={(e) => setSel(e.target.value)} aria-label="Modelo de mensagem"><option value="">Escolha um modelo</option>{tpls.map((t) => <option key={t.slug} value={t.slug}>{t.titulo}</option>)}</select></div>
-          <textarea rows={5} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="A mensagem aparece aqui. Você pode editar antes de enviar." />
-          <button className="btn small" onClick={abrirZap}>Abrir no WhatsApp</button>
-          <p className="note">O WhatsApp abre com o texto pronto; é você quem toca em enviar.</p>
-          <h3>Tarefas</h3>
-          {tasks.map((t) => (
-            <label key={t.id} className="chk"><input type="checkbox" checked={t.concluida} onChange={() => toggle(t)} />
-              <span style={{ textDecoration: t.concluida ? "line-through" : "none" }}>{t.titulo}{t.vencimento ? ` · ${new Date(t.vencimento + "T00:00").toLocaleDateString("pt-BR")}` : ""}</span></label>
-          ))}
-          <div className="linha"><input placeholder="Nova tarefa" value={tt} onChange={(e) => setTt(e.target.value)} /><input type="date" value={td} onChange={(e) => setTd(e.target.value)} /><button className="btn small" onClick={addTask}>Adicionar</button></div>
-          <h3>Histórico</h3>
-          <div className="linha"><input placeholder="Registrar contato ou observação" value={nota} onChange={(e) => setNota(e.target.value)} /><button className="btn small" onClick={addNota}>Salvar</button></div>
-          {acts.map((a) => <p key={a.id} className="note"><b>{fmt(a.created_at)}</b> · {a.descricao}</p>)}
+          {!trav && <button className="btn ghost small" style={{ marginTop: 8 }} onClick={() => setC({ ...c, clausulas: [...c.clausulas, { titulo: "NOVA CLÁUSULA", corpo: "" }] })}>Adicionar cláusula</button>}
         </div>
       </div>
     </>
