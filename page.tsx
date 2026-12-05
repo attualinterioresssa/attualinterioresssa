@@ -25,6 +25,7 @@ const GALERIA: [string, string, string][] = [
   ["g20", "Quartos", "Quarto com criado-mudo suspenso e guarda-roupa em madeira"],
   ["g21", "Painéis", "Painel de TV em madeira com prateleira superior"],
   ["g22", "Móveis personalizados", "Aparador suspenso e prateleiras em madeira"],
+  ["g23", "Painéis", "Divisória de ripas de madeira com estante iluminada"],
   ["g24", "Painéis", "Painel ripado com TV e rack suspenso"],
   ["g25", "Cozinhas", "Cozinha externa com churrasqueira e bancada em madeira"],
   ["g26", "Cozinhas", "Cozinha em L com armários claros e forno embutido"],
@@ -55,7 +56,7 @@ export default function Home() {
               <a className="btn ghost" href="#projetos">Ver projetos</a>
             </div>
           </div>
-          <img className="ph heroimg" src="/fotos/hero.jpg" alt="Sala com divisória de ripas de madeira e sofá claro, projeto da Attual" />
+          <img className="ph heroimg" src="/fotos/hero.jpg" alt="Cozinha gourmet com bancada em pedra e painéis de madeira, projeto da Attual" />
         </div>
 
         <section>
