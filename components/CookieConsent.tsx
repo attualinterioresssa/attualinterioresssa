@@ -58,3 +58,11 @@ export default function CookieConsent() {
     </div>
   );
 }
+
+/** Registra o clique no WhatsApp como evento de conversão (só depois do aceite de cookies). */
+export function eventoWhatsApp() {
+  const w: any = window;
+  if (!w.__trk) return;
+  w.dataLayer?.push({ event: "clique_whatsapp" });
+  if (PIXEL) w.fbq?.("track", "Contact");
+}

@@ -101,3 +101,25 @@ textarea{background:var(--panel);border:1px solid var(--graph);color:var(--text)
 .eng-menu .off{color:var(--muted);cursor:default}
 .eng-conteudo{min-width:0}
 @media(max-width:860px){.eng{grid-template-columns:1fr}}
+
+/* ===== Galeria com ampliação ===== */
+.thumb{all:unset;display:block;width:100%;cursor:zoom-in}
+.thumb:focus-visible{outline:2px solid var(--champ);outline-offset:3px}
+.lb{position:fixed;inset:0;z-index:100;background:rgba(8,8,9,.94);display:flex;align-items:center;justify-content:center;padding:56px 64px;cursor:zoom-out}
+.lb-conteudo{margin:0;max-width:100%;max-height:100%;display:flex;flex-direction:column;align-items:center;cursor:default}
+.lb-conteudo img{max-width:100%;max-height:calc(100vh - 120px);object-fit:contain;display:block}
+.lb-conteudo figcaption{margin-top:12px;color:var(--champ);font-size:14px;text-align:center}
+.lb-fechar{all:unset;position:absolute;top:14px;right:18px;color:var(--champ);font-size:38px;line-height:1;cursor:pointer;padding:4px 10px}
+.lb-seta{all:unset;position:absolute;top:50%;transform:translateY(-50%);color:var(--champ);font-size:56px;line-height:1;cursor:pointer;padding:10px 14px;user-select:none}
+.lb-seta.esq{left:4px}.lb-seta.dir{right:4px}
+.lb-seta:hover,.lb-fechar:hover{color:#fff}
+@media(max-width:760px){.lb{padding:52px 8px}.lb-seta{font-size:40px;padding:6px 8px}}
+
+/* ===== Checklist: contatos, CTA e WhatsApp flutuante ===== */
+.contatos{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;padding:10px 0 0;font-size:14px;color:var(--champ)}
+.contatos a{color:var(--champ);text-decoration:none;border-bottom:1px solid var(--graph)}
+.contatos span{color:var(--muted)}
+.cta-meio{text-align:center;margin:40px 0 8px}
+.flut{position:fixed;right:16px;bottom:16px;z-index:60;background:#1f9d55;color:#fff;padding:13px 20px;border-radius:999px;text-decoration:none;font:500 15px Jost,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.flut:hover{background:#178346}
+@media(max-width:760px){.contatos{font-size:13px}}

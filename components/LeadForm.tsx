@@ -5,7 +5,7 @@ import { SERVICOS, MOMENTO, PRAZO, INVEST, PROJETO, type Opt } from "@/lib/opcoe
 
 const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
-const WA = process.env.NEXT_PUBLIC_WHATSAPP ?? "5571982246075";
+const WA = process.env.NEXT_PUBLIC_WHATSAPP ?? "5571981858720";
 
 
 export default function LeadForm() {
